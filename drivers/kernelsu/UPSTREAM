@@ -1,0 +1,28 @@
+KernelSU (re-noroi fork, noroiSU)
+=================================
+
+Vendored into drivers/kernelsu/ as a snapshot (no submodule, no .git).
+
+- Source : https://github.com/re-noroi/KernelSU
+- Branch : noroisu
+- Tag    : 2026.12.17-120315
+- Commit : 6cd86637c7 (manager: Keep Minimal headers clear while scrolling)
+- License: GPL-3.0 (see LICENSE)
+
+Local 4.19 compatibility patch
+------------------------------
+Upstream targets Linux >= 5.10 (GKI). This tree carries local shims for the
+SM8250 4.19.420 kernel so the driver compiles and behaves:
+  kernel_compat.c/h  path_mount()/do_mount() fallback, TWA_* fallbacks
+  Kbuild             builds kernel_compat.o, adds include/uapi to ccflags-y
+  core/init.c etc.   module namespace import guard for < 5.4
+  infra/*            seccomp filter cache stubbed, iopoll/remap guards
+  selinux/*          4.19 policydb (flex_array) fallback, policy_rwlock
+  feature/selinux_hide.c  no-op stub below 5.10
+  include/uapi/*.h   copied from upstream repo root uapi/ (symlink unavailable)
+
+Update
+------
+Re-sync by copying <upstream>/kernel/* over drivers/kernelsu/ (keep the
+kernel_compat.* files and the version guards), or cherry-pick the shim diff
+from this tree. Bump the tag/commit above when re-syncing.

@@ -1,6 +1,18 @@
 Linux kernel
 ============
 
+Xiaomi POCO F3 / Redmi K40 / Mi 11X (alioth, SM8250)
+--------------------------------------------------
+
+Custom Linux 4.19.420 (CLO base, BPF) kernel for alioth only.
+
+- Defconfig: `arch/arm64/configs/vendor/alioth_defconfig` (KernelSU enabled)
+- KernelSU: [re-noroi/KernelSU](https://github.com/re-noroi/KernelSU) snapshot
+  `2026.12.17-120315` (`6cd86637`, branch `noroisu`) with local 4.19 shims,
+  vendored in `drivers/kernelsu/` — see `drivers/kernelsu/UPSTREAM`
+- AnyKernel3: `AnyKernel3/oxygen+/alioth` (device check: alioth / aliothin)
+- Board support: apollo (MI 10T/Pro) and munch (POCO F4) removed
+
 There are several guides for kernel developers and users. These guides can
 be rendered in a number of formats, like HTML and PDF. Please read
 Documentation/admin-guide/README.rst first.
