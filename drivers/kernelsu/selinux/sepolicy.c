@@ -168,6 +168,39 @@ static bool remove_avtab_node(struct policydb *db, struct avtab_node *node)
     if (ret < 0)
         return false;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 4, 0)
+    for (i = 0; i < db->te_avtab.nslot; i++) {
+        struct avtab_node *head = flex_array_get_ptr(db->te_avtab.htable, i);
+
+        prev = NULL;
+        for (n = head; n; prev = n, n = n->next) {
+            if (n != node)
+                continue;
+
+            if (prev)
+                prev->next = n->next;
+            else if (flex_array_put_ptr(db->te_avtab.htable, i, n->next,
+                                        GFP_KERNEL | __GFP_ZERO))
+                return false;
+
+            if (db->te_avtab.nel > 0)
+                db->te_avtab.nel--;
+
+            if (n->key.specified & AVTAB_XPERMS)
+                shrink_size += sizeof(n->datum.u.xperms->specified) + sizeof(n->datum.u.xperms->driver) +
+                               sizeof(n->datum.u.xperms->perms.p);
+            else
+                shrink_size += sizeof(n->datum.u.data);
+            n->next = NULL;
+            flex_array_put_ptr(removed.htable, 0, n, GFP_KERNEL | __GFP_ZERO);
+            removed.nel = 1;
+            avtab_destroy(&removed);
+            if (db->len >= shrink_size)
+                db->len -= shrink_size;
+            return true;
+        }
+    }
+#else
     for (i = 0; i < db->te_avtab.nslot; i++) {
         prev = NULL;
         for (n = db->te_avtab.htable[i]; n; prev = n, n = n->next) {
@@ -198,6 +231,7 @@ static bool remove_avtab_node(struct policydb *db, struct avtab_node *node)
             return true;
         }
     }
+#endif
 
     avtab_destroy(&removed);
     return false;
@@ -789,8 +823,8 @@ static bool add_type(struct policydb *db, const char *type_name, bool attr)
             flex_array_free(old_fa);
         flex_array_put_ptr(db->sym_val_to_name[SYM_TYPES], value - 1, key, GFP_KERNEL | __GFP_ZERO);
 
-        for (i = 0; i < db->p_roles.nprim; ++i) {
-            ebitmap_set_bit(&db->role_val_to_struct[i]->types, value - 1, 1);
+        for (j = 0; j < db->p_roles.nprim; ++j) {
+            ebitmap_set_bit(&db->role_val_to_struct[j]->types, value - 1, 1);
         }
         return true;
     }

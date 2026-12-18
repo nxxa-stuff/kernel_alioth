@@ -557,6 +557,7 @@ static int apply_one_sepolicy_cmd(struct policydb *db, const struct sepol_data *
     }
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
 struct ksu_handle_sepolicy_args {
     int *success_cmd_count;
     u8 *payload;
