@@ -206,7 +206,6 @@ enum print_reason {
 // smart battery
 #define SMART_BATTERY_FV   "SMART_BATTERY_FV"
 
-#ifndef CONFIG_FUEL_GAUGE_BQ27Z561_MUNCH
 #define ESR_WORK_VOTER			"ESR_WORK_VOTER"
 #define ESR_WORK_TIME_2S	2000
 #define ESR_WORK_TIME_97S	97000
@@ -215,7 +214,6 @@ enum esr_work_status {
 	ESR_CHECK_FCC_NOLIMIT,
 	ESR_CHECK_FCC_LIMITED,
 };
-#endif
 
 #define REPORT_SOC_DECIMAL_MS		100
 
@@ -698,9 +696,7 @@ struct smb_charger {
 	struct delayed_work	pr_swap_detach_work;
 	struct delayed_work	reg_work;
 	struct delayed_work	thermal_setting_work;
-#ifndef CONFIG_FUEL_GAUGE_BQ27Z561_MUNCH
 	struct delayed_work	reduce_fcc_work;
-#endif
 	struct delayed_work	charger_type_recheck;
 	struct delayed_work	raise_qc3_vbus_work;
 	struct delayed_work	pr_lock_clear_work;
@@ -939,14 +935,12 @@ struct smb_charger {
 	int			fake_conn_temp;
 	u64			entry_time;
 	int			entry_connector_therm;
-#ifndef CONFIG_FUEL_GAUGE_BQ27Z561_MUNCH
 	/* reduce fcc for esr cal*/
 	int                     esr_work_status;
 	bool                    cp_charge_enabled;
 	int			charge_type;
 	int			charge_status;
 	int			batt_health;
-#endif
 	/* charger type recheck */
 	int			recheck_charger;
 	int			precheck_charger_type;

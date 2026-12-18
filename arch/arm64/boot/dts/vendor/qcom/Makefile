@@ -8,12 +8,6 @@ dtbo-$(CONFIG_BOARD_ALIOTH) += \
 alioth-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 endif
 
-ifeq ($(CONFIG_BOARD_APOLLO),y)
-dtbo-$(CONFIG_BOARD_APOLLO) += \
-                apollo-sm8250-overlay.dtbo
-apollo-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
-endif
-
 ifeq ($(CONFIG_BOARD_CAS),y)
 dtbo-$(CONFIG_BOARD_CAS) += \
                 cas-sm8250-overlay.dtbo
@@ -48,12 +42,6 @@ ifeq ($(CONFIG_BOARD_LMI),y)
 dtbo-$(CONFIG_BOARD_LMI) += \
                 lmi-sm8250-overlay.dtbo
 lmi-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
-endif
-
-ifeq ($(CONFIG_BOARD_MUNCH),y)
-dtbo-$(CONFIG_BOARD_MUNCH) += \
-		munch-sm8250-overlay.dtbo
-munch-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 endif
 
 ifeq ($(CONFIG_BOARD_PIPA),y)
@@ -127,13 +115,11 @@ ifeq ($(CONFIG_BUILD_ARM64_DT_OVERLAY),y)
                 cmi-sm8250-overlay.dtbo \
                 lmi-sm8250-overlay.dtbo \
                 cas-sm8250-overlay.dtbo \
-                apollo-sm8250-overlay.dtbo \
                 alioth-sm8250-overlay.dtbo \
                 thyme-sm8250-overlay.dtbo \
                 enuma-sm8250-overlay.dtbo \
                 elish-sm8250-overlay.dtbo \
                 psyche-sm8250-overlay.dtbo \
-		munch-sm8250-overlay.dtbo \
                 dagu-sm8250-overlay.dtbo \
                 pipa-sm8250-overlay.dtbo \
                 kona-rumi-overlay.dtbo \
@@ -155,13 +141,11 @@ umi-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 cmi-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 lmi-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 cas-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
-apollo-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 alioth-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 thyme-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 enuma-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 elish-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 psyche-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
-munch-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 dagu-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 pipa-sm8250-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
 kona-xr-overlay.dtbo-base := kona.dtb kona-v2.dtb kona-v2.1.dtb
