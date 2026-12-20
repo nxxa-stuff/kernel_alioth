@@ -1,0 +1,44 @@
+name: Build Oxygen+ alioth (OPLUS)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache flex bison libssl-dev zip bc python3 libelf-dev clang-14 lld-14
+
+      # build script expects clang at $MAIN_DIR/clang with PWD=repo root.
+      # ubuntu-22.04 workspace: /home/runner/work/<repo>/<repo> -> MAIN_DIR=/home/runner/work
+      - name: Setup clang dir
+        run: |
+          CLANG_DIR=/home/runner/work/clang
+          mkdir -p $CLANG_DIR/bin
+          ln -s /usr/lib/llvm-14/lib $CLANG_DIR/lib
+          ln -s /usr/bin/clang-14 $CLANG_DIR/bin/clang
+          ln -s /usr/bin/ld.lld-14 $CLANG_DIR/bin/ld.lld
+          for t in ar nm objcopy objdump strip; do ln -s /usr/lib/llvm-14/bin/llvm-$t $CLANG_DIR/bin/llvm-$t; done
+          ln -s clang $CLANG_DIR/bin/aarch64-linux-gnu-gcc
+          ln -s clang $CLANG_DIR/bin/arm-linux-gnueabi-gcc
+          $CLANG_DIR/bin/clang --version
+          echo 'int x;' | $CLANG_DIR/bin/aarch64-linux-gnu-gcc -x c - -c -o /tmp/t.o && file /tmp/t.o
+
+      - name: Build alioth AOSP (OPLUS kept, dual norm+KSU)
+        run: |
+          chmod +x build aosp.sh
+          ./build alioth aosp
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Oxygen-alioth-OPLUS
+          path: "*.zip"
+          if-no-files-found: error

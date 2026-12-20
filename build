@@ -1,0 +1,318 @@
+#!/bin/bash
+export MAIN_DIR=$(dirname $(dirname "$PWD"))
+export CLANG_DIR="$MAIN_DIR/clang"
+export KERNEL_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+export ANYKERNEL_DIR=$KERNEL_DIR/AnyKernel3
+export ARCH="arm64"
+export SUBARCH="arm64"
+export CC="${CLANG_DIR}/bin/clang"
+export LINKER="lld"
+export USE_CCACHE=1
+export CCACHE_EXEC=/usr/bin/ccache
+export CLANG_VER=$($CC --version | grep -oP 'clang version \K[0-9]+\.[0-9]+\.[0-9]+')
+export KBUILD_COMPILER_STRING="Oxygen clang version $CLANG_VER"
+export KBUILD_LINKER_STRING="LLD $CLANG_VER"
+export DTSI_DIR=$KERNEL_DIR/arch/arm64/boot/dts/vendor/qcom
+export ALIOTH=$DTSI_DIR/dsi-panel-k11a-38-08-0a-dsc-cmd.dtsi
+#KERNELVER=$(make kernelversion)
+KERNELVER=4.19.420-BPF
+DATE_CLOCK=$(date +'%H%M-%d%m%Y')
+
+G='\033[1;32m'
+R='\033[1;31m'
+NC='\033[0m'
+LC='\033[1;36m'
+
+getvalue() { grep "^$1=" "$2" 2>/dev/null | tail -n1 | cut -d= -f2-; }
+
+aosp_conf() {
+	# alioth-only; ponytail: keep CONFIG_OPLUS=y + OPLUS_FEATURE_EROFS=y + OPLUS_STUB_NODES=y for port-ROM boot
+	sed -i 's/qcom,mdss-pan-physical-width-dimension = <695>;/qcom,mdss-pan-physical-width-dimension = <70>;/g' $ALIOTH
+	sed -i 's/qcom,mdss-pan-physical-height-dimension = <1546>;/qcom,mdss-pan-physical-height-dimension = <155>;/g' $ALIOTH
+}
+
+restore_conf() {
+	sed -i 's/qcom,mdss-pan-physical-width-dimension = <70>;/qcom,mdss-pan-physical-width-dimension = <695>;/g' $ALIOTH
+	sed -i 's/qcom,mdss-pan-physical-height-dimension = <155>;/qcom,mdss-pan-physical-height-dimension = <1546>;/g' $ALIOTH
+}
+
+dtsi_5k_alioth() {
+	sed -i '/qcom,k11a-batt-profile;/a\\tqcom,j3s-batt-profile;' $KERNEL_DIR/arch/arm64/boot/dts/vendor/qcom/alioth-sm8250.dtsi
+}
+
+restore_dtsi_alioth() {
+	sed -i '/qcom,j3s-batt-profile;/d' $KERNEL_DIR/arch/arm64/boot/dts/vendor/qcom/alioth-sm8250.dtsi
+}
+
+unfuck_miui() {
+	sed -i "s/CONFIG_BLOCK_UNWANTED_FILES=y/# CONFIG_BLOCK_UNWANTED_FILES is not set/g" $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i "s/# CONFIG_MIHW is not set/CONFIG_MIHW=y/g" $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i "s/# CONFIG_BINDER_OPT is not set/CONFIG_BINDER_OPT=y/g" $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i "s/# CONFIG_FTRACE is not set/CONFIG_FTRACE=y/g" $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i 's/CONFIG_LOCALVERSION="-Oxygen+"/CONFIG_LOCALVERSION="-MIUI-Oxygen+"/g' $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i "s/ro.miui.version.code_time/ro.kontolmabur.build/g" $KERNEL_DIR/AnyKernel3/META-INF/com/google/android/update-binary
+	sed -i "s/missi/MISKONTOL/g" $KERNEL_DIR/AnyKernel3/META-INF/com/google/android/update-binary
+}
+
+fuck_miui() {
+	sed -i "s/# CONFIG_BLOCK_UNWANTED_FILES is not set/CONFIG_BLOCK_UNWANTED_FILES=y/g" $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i "s/CONFIG_MIHW=y/# CONFIG_MIHW is not set/g" $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i "s/CONFIG_BINDER_OPT=y/# CONFIG_BINDER_OPT is not set/g" $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i "s/CONFIG_FTRACE=y/# CONFIG_FTRACE is not set/g" $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i 's/CONFIG_LOCALVERSION="-MIUI-Oxygen+"/CONFIG_LOCALVERSION="-Oxygen+"/g' $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i "s/ro.kontolmabur.build/ro.miui.version.code_time/g" $KERNEL_DIR/AnyKernel3/META-INF/com/google/android/update-binary
+	sed -i "s/MISKONTOL/missi/g" $KERNEL_DIR/AnyKernel3/META-INF/com/google/android/update-binary
+}
+
+norm_conf() {
+	# fork defconfig defaults KSU=y; norm variant must turn it off for true dual images
+	sed -i 's/CONFIG_KSU=y/# CONFIG_KSU is not set/g' $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+}
+
+restore_ksu() {
+	# restore fork default: KSU=y (re-noroi has no KSU_TAMPER_SYSCALL_TABLE)
+	sed -i 's/# CONFIG_KSU is not set/CONFIG_KSU=y/g' $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+}
+
+ksu_conf() {
+	sed -i 's/# CONFIG_KSU is not set/CONFIG_KSU=y/g' $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i 's/# CONFIG_OVERLAY_FS_REDIRECT_DIR is not set/CONFIG_OVERLAY_FS_REDIRECT_DIR=y/g' $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+	sed -i 's/# CONFIG_OVERLAY_FS_INDEX is not set/CONFIG_OVERLAY_FS_INDEX=y/g' $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+}
+
+debug_conf() {
+	sed -i "s/# CONFIG_AUDIT is not set/CONFIG_AUDIT=y/g" $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+}
+
+restore_debug() {
+	sed -i "s/CONFIG_AUDIT=y/# CONFIG_AUDIT is not set/g" $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig
+}
+
+zipkernel() {
+	ZIPNAME=$KERNELVER-$DEVICE-${BUILD_TYPE}${KERNELNAME}-${DATE_CLOCK}.zip
+	
+	if [[ -f $KERNEL_DIR/out/arch/arm64/boot/Image-norm.gz ]] && 
+		[[ -f $KERNEL_DIR/out/arch/arm64/boot/Image-ksu.gz ]] && 
+		[[ -f $KERNEL_DIR/out/arch/arm64/boot/dtb.img ]] && 
+		[[ -f $KERNEL_DIR/out/arch/arm64/boot/dtbo.img ]]; then
+		mv $KERNEL_DIR/out/arch/arm64/boot/Image-norm.gz $ANYKERNEL_DIR/Image.gz
+		mv $KERNEL_DIR/out/arch/arm64/boot/Image-ksu.gz $ANYKERNEL_DIR/
+		mv $KERNEL_DIR/out/arch/arm64/boot/dtb.img $ANYKERNEL_DIR/dtb
+		mv $KERNEL_DIR/out/arch/arm64/boot/dtbo.img $ANYKERNEL_DIR/
+		cp $ANYKERNEL_DIR/oxygen+/kernel.conf $ANYKERNEL_DIR/
+		if [[ $DEVICE == "alioth" ]] && [[ -f $KERNEL_DIR/out/arch/arm64/boot/dtbo-5k.img ]]; then
+			mv $KERNEL_DIR/out/arch/arm64/boot/dtbo-5k.img $ANYKERNEL_DIR/
+			dtbo5k=dtbo-5k.img
+			echo '' >> $ANYKERNEL_DIR/kernel.conf
+			echo '# Set to "5k" if you want to use 5K mAh DTBO' >> $ANYKERNEL_DIR/kernel.conf
+			echo 'dtbo=default' >> $ANYKERNEL_DIR/kernel.conf
+		else
+			echo ""
+			echo -e "${LC}No dtbo-5k.img detected in out/, skipping...${NC}"
+		fi
+		cd $ANYKERNEL_DIR
+		echo ""
+		echo "zipping"
+		cp $ANYKERNEL_DIR/oxygen+/$DEVICE $ANYKERNEL_DIR/anykernel.sh
+		zip -r9 $ZIPNAME META-INF \
+						tools \
+						anykernel.sh \
+						kernel.conf \
+						banner \
+						Image.gz \
+						Image-ksu.gz \
+						dtb \
+						dtbo.img \
+						$dtbo5k
+		mv $ZIPNAME $KERNEL_DIR/
+		echo ""
+
+		echo "Cleaning AnyKernel3 dir"
+		echo ""
+		rm -rf $ANYKERNEL_DIR/anykernel.sh \
+			$ANYKERNEL_DIR/kernel.conf \
+			$ANYKERNEL_DIR/*.zip \
+			$ANYKERNEL_DIR/Image.gz \
+			$ANYKERNEL_DIR/Image-ksu.gz \
+			$ANYKERNEL_DIR/dtb \
+			$ANYKERNEL_DIR/dtbo.img \
+			$ANYKERNEL_DIR/dtbo-5k.img
+		echo "****** build done! ******"
+		echo ""
+		echo -e "Your kernel zip name is${LC} $ZIPNAME ${NC}"
+		echo ""
+		BUILD_END=$(date +"%s")
+		DIFF=$(($BUILD_END - $BUILD_START))
+		echo -e "${G}Build completed in '$(($DIFF / 60))' minute(s) and '$(($DIFF % 60))' seconds${NC}"
+	fi
+	rm -rf $KERNEL_DIR/out
+}
+
+build_kernel() {
+	local DEFCONFIG=vendor/${DEVICE}_defconfig
+	local MAKE="./makeparallel"
+	ccache -M 10G
+	ccache -o compression=true
+
+	export PATH="$CLANG_DIR/bin:${PATH}"
+	
+	make $DEFCONFIG O=out \
+		ARCH=${ARCH} \
+		LLVM=1 \
+		LLVM_IAS=1 \
+		CC=${CC} \
+		CROSS_COMPILE=${CLANG_DIR}/bin/aarch64-linux-gnu- \
+		CROSS_COMPILE_COMPAT=${CLANG_DIR}/bin/arm-linux-gnueabi- \
+		LD_LIBRARY_PATH=${CLANG_DIR}/lib \
+		-j$(nproc --all) CC="ccache ${CC}"
+			    
+	make O=out \
+		ARCH=${ARCH} \
+		LLVM=1 \
+		LLVM_IAS=1 \
+		CC=${CC} \
+		CLANG_TRIPLE=${CLANG_DIR}/bin/aarch64-linux-gnu- \
+		CROSS_COMPILE=${CLANG_DIR}/bin/aarch64-linux-gnu- \
+		CROSS_COMPILE_COMPAT=${CLANG_DIR}/bin/arm-linux-gnueabi- \
+		LD=ld.${LINKER} \
+		AR=llvm-ar \
+		NM=llvm-nm \
+		OBJCOPY=llvm-objcopy \
+		OBJDUMP=llvm-objdump \
+		STRIP=llvm-strip \
+		ld-name=${LINKER} \
+		-j$(nproc --all) CC="ccache ${CC}"
+}
+
+build_dtbo() {
+	local DTBONAME=$1
+    local DEFCONFIG=vendor/${DEVICE}_defconfig
+	local MAKE="./makeparallel"
+	rm -rf $KERNEL_DIR/dtbo/
+	mkdir -p $KERNEL_DIR/dtbo
+
+    make $DEFCONFIG O=dtbo \
+		ARCH=${ARCH} \
+		LLVM=1 \
+		LLVM_IAS=1 \
+		CC=${CC} \
+		CROSS_COMPILE=${CLANG_DIR}/bin/aarch64-linux-gnu- \
+		CROSS_COMPILE_COMPAT=${CLANG_DIR}/bin/arm-linux-gnueabi- \
+		LD_LIBRARY_PATH=${CLANG_DIR}/lib \
+		-j$(nproc --all) CC="ccache ${CC}"
+
+    make O=dtbo \
+        ARCH=${ARCH} \
+        LLVM=1 \
+        LLVM_IAS=1 \
+        CC=${CC} \
+        CLANG_TRIPLE=${CLANG_DIR}/bin/aarch64-linux-gnu- \
+        CROSS_COMPILE=${CLANG_DIR}/bin/aarch64-linux-gnu- \
+        CROSS_COMPILE_COMPAT=${CLANG_DIR}/bin/arm-linux-gnueabi- \
+        LD=ld.${LINKER} \
+        AR=llvm-ar \
+        NM=llvm-nm \
+        OBJCOPY=llvm-objcopy \
+        OBJDUMP=llvm-objdump \
+        STRIP=llvm-strip \
+        ld-name=${LINKER} \
+        -j$(nproc --all) \
+        CC="ccache ${CC}" \
+        dtbo.img
+	
+	if [[ -f $KERNEL_DIR/dtbo/arch/arm64/boot/dtbo.img ]]; then
+		mv $KERNEL_DIR/dtbo/arch/arm64/boot/dtbo.img $KERNEL_DIR/out/arch/arm64/boot/$DTBONAME
+	else
+		echo -e "${R}DTBO build failed!${NC}"
+	fi
+	rm -rf $KERNEL_DIR/dtbo
+}
+
+build() {
+	rm -rf $KERNEL_DIR/out
+	mkdir -p $KERNEL_DIR/out
+
+	BUILD_START=$(date +"%s")
+
+	echo "=========================================="
+	echo " BUILDING NONROOT Variant"
+	echo "=========================================="
+	echo ""
+	norm_conf
+	if build_kernel; then
+		mv $KERNEL_DIR/out/arch/arm64/boot/Image.gz $KERNEL_DIR/out/arch/arm64/boot/Image-norm.gz
+
+		echo ""
+		echo "=========================================="
+		echo " BUILDING KernelSU Variant"
+		echo "=========================================="
+		echo ""
+		ksu_conf
+		if build_kernel; then
+			mv $KERNEL_DIR/out/arch/arm64/boot/Image.gz $KERNEL_DIR/out/arch/arm64/boot/Image-ksu.gz
+		else
+			echo -e "${R}Kernel build with KernelSU failed!${NC}"
+			exit 1
+		fi
+	else
+		echo -e "${R}Kernel build failed!${NC}"
+		exit 1
+	fi
+	restore_ksu
+
+	if [[ $DEVICE == "alioth" ]]; then
+		echo ""
+		echo "=========================================="
+		echo " BUILDING 5000mAh DTBO"
+		echo "=========================================="
+		echo ""
+		dtsi_5k_alioth
+		build_dtbo dtbo-5k.img
+		restore_dtsi_alioth
+	fi
+
+	if [[ $BUILD_TYPE == "AOSP-" ]]; then
+	   restore_conf
+	fi
+	if [[ $BUILD_TYPE == "DEBUG-" ]]; then
+	   restore_debug
+	fi
+
+	zipkernel
+
+	if [[ $BUILD_TYPE == "MIUI-" ]]; then
+	   fuck_miui 
+	fi
+}
+
+DEVICE=$1
+if [[ $DEVICE == '' ]]; then
+   echo "what are you trying to build nigga"
+   exit 1
+fi
+
+KERNELNAME=$(getvalue CONFIG_LOCALVERSION $KERNEL_DIR/arch/arm64/configs/vendor/${DEVICE}_defconfig | sed 's/[-~"]//g')
+
+clear
+echo "=========================================="
+echo "Building Kernel for device: $DEVICE"
+echo "Clang Version : $CLANG_VER"
+echo "Kernel Version : $KERNELVER"
+if [[ "$2" == "aosp" ]]; then
+   aosp_conf
+   BUILD_TYPE="AOSP-"
+   echo "- AOSP kernel"
+elif [[ "$2" == "miui" ]]; then
+   unfuck_miui 
+   BUILD_TYPE="MIUI-"
+   echo "- MIUI kernel"
+fi
+if [[ "$2" == "debug" ]]; then
+   debug_conf
+   BUILD_TYPE="DEBUG-"
+   echo "- DEBUG kernel"
+fi
+echo "=========================================="
+echo ""
+
+build
