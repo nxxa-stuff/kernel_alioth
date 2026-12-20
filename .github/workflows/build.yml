@@ -15,7 +15,7 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y ccache flex bison libssl-dev zip bc python3 libelf-dev clang-14 lld-14
+          sudo apt-get install -y ccache flex bison libssl-dev zip bc python3 libelf-dev clang-14 lld-14 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
 
       # build script expects clang at $MAIN_DIR/clang with PWD=repo root.
       # ubuntu-22.04 workspace: /home/runner/work/<repo>/<repo> -> MAIN_DIR=/home/runner/work
@@ -29,6 +29,9 @@ jobs:
           for t in ar nm objcopy objdump strip; do ln -s /usr/lib/llvm-14/bin/llvm-$t $CLANG_DIR/bin/llvm-$t; done
           ln -s clang $CLANG_DIR/bin/aarch64-linux-gnu-gcc
           ln -s clang $CLANG_DIR/bin/arm-linux-gnueabi-gcc
+          # kernel builds .S with -no-integrated-as -> needs GNU cross as, not host /usr/bin/as
+          ln -s /usr/bin/aarch64-linux-gnu-as $CLANG_DIR/bin/aarch64-linux-gnu-as
+          ln -s /usr/bin/arm-linux-gnueabi-as $CLANG_DIR/bin/arm-linux-gnueabi-as
           $CLANG_DIR/bin/clang --version
           echo 'int x;' | $CLANG_DIR/bin/aarch64-linux-gnu-gcc -x c - -c -o /tmp/t.o && file /tmp/t.o
 
